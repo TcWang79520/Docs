@@ -1,0 +1,104 @@
+version: '3.7'
+
+services:
+  # ----------------- ZooKeeper Cluster (3 節點) -----------------
+  zookeeper-1:
+    image: confluentinc/cp-zookeeper:7.5.3
+    hostname: zookeeper-1
+    container_name: zookeeper-1
+    ports:
+      - "2181:2181" # 只有第一個節點開放 port 即可
+    environment:
+      # ZK 的節點 ID
+      ZOOKEEPER_SERVER_ID: 1
+      # 告訴所有 ZK 節點彼此的存在
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+      ZOOKEEPER_INIT_LIMIT: 5
+      ZOOKEEPER_SYNC_LIMIT: 2
+      # 定義集群中的所有 ZK 節點
+      ZOOKEEPER_QUORUM: zookeeper-1:2888:3888,zookeeper-2:2888:3888,zookeeper-3:2888:3888
+
+  zookeeper-2:
+    image: confluentinc/cp-zookeeper:7.5.3
+    hostname: zookeeper-2
+    container_name: zookeeper-2
+    environment:
+      ZOOKEEPER_SERVER_ID: 2
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+      ZOOKEEPER_INIT_LIMIT: 5
+      ZOOKEEPER_SYNC_LIMIT: 2
+      ZOOKEEPER_QUORUM: zookeeper-1:2888:3888,zookeeper-2:2888:3888,zookeeper-3:2888:3888
+
+  zookeeper-3:
+    image: confluentinc/cp-zookeeper:7.5.3
+    hostname: zookeeper-3
+    container_name: zookeeper-3
+    environment:
+      ZOOKEEPER_SERVER_ID: 3
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+      ZOOKEEPER_INIT_LIMIT: 5
+      ZOOKEEPER_SYNC_LIMIT: 2
+      ZOOKEEPER_QUORUM: zookeeper-1:2888:3888,zookeeper-2:2888:3888,zookeeper-3:2888:3888
+
+  # ----------------- Kafka Cluster (3 節點) -----------------
+  kafka-1:
+    image: confluentinc/cp-kafka:7.5.3
+    hostname: kafka-1
+    container_name: kafka-1
+    # 這是你外部應用程式連接 Kafka 所需的 port
+    ports:
+      - "9092:9092" 
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper-1:2181,zookeeper-2:2181,zookeeper-3:2181 # 告訴 Kafka ZK 的位置
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      # 內部溝通 (Docker 內部網路)
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka-1:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3 # 生產環境建議 3
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    depends_on:
+      - zookeeper-1
+      - zookeeper-2
+      - zookeeper-3
+  
+  kafka-2:
+    image: confluentinc/cp-kafka:7.5.3
+    hostname: kafka-2
+    container_name: kafka-2
+    ports:
+      - "9093:9093" # 映射到不同的外部 Port
+    environment:
+      KAFKA_BROKER_ID: 2
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper-1:2181,zookeeper-2:2181,zookeeper-3:2181
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka-2:29093,PLAINTEXT_HOST://localhost:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    depends_on:
+      - zookeeper-1
+      - zookeeper-2
+      - zookeeper-3
+
+  kafka-3:
+    image: confluentinc/cp-kafka:7.5.3
+    hostname: kafka-3
+    container_name: kafka-3
+    ports:
+      - "9094:9094" # 映射到不同的外部 Port
+    environment:
+      KAFKA_BROKER_ID: 3
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper-1:2181,zookeeper-2:2181,zookeeper-3:2181
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka-3:29094,PLAINTEXT_HOST://localhost:9094
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    depends_on:
+      - zookeeper-1
+      - zookeeper-2
+      - zookeeper-3
